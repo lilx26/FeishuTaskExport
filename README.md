@@ -1,70 +1,120 @@
-这是一个简单的可以导出飞书「任务」栏中的「清单任务」下面的任务为 Excel 的工具
+# FeishuTaskExport
 
-本项目使用飞书官网提供的 [开放平台](https://open.feishu.cn/?lang=zh-CN) 接口完成
+飞书任务清单导出工具 — 将飞书「任务」中的清单任务导出为格式化的 Excel 文件，支持分组筛选、增量导出、断点续传。
 
-## 特点
+## 特性
 
-- 跨平台易于使用
-- 直接导出为 Excel 方便团队、企业数据收集与统计
-- 可继续自定义开发加入新的功能
+- **动态选择清单** — 启动时浏览所有可访问的任务清单，支持 `.env` 预设默认值
+- **分组筛选** — 按自定义分组导出，避免一次性处理大量任务
+- **完整导出 / 增量导出** — 全量导出所有任务，或仅导出上次之后新增的任务
+- **断点续传** — 导出中断后重新运行自动跳过已完成任务，分组隔离互不干扰
+- **崩溃保护** — 运行中出错或手动中断时自动保存已处理数据
+- **免浏览器登录** — 首次 OAuth 授权后缓存 token，后续启动自动登录
+- **动态自定义字段** — 自动提取所有自定义字段，单选/多选/人员等类型正确显示文本
+- **完整信息导出** — 任务描述、状态、评论、附件、时间线等
+- **自动翻页** — 处理任意数量任务不丢失数据
+- **格式化 Excel** — 统一字体、表头样式、斑马条纹、自动换行、固定行高
+- **外部人员映射** — 支持 `external_users.json` 手动映射公司外人员的 ID 到姓名
 
-## 使用
+## 快速开始（用户）
 
-条件：
-1. Git
-2. python 解释器
-3. 创建好的 [飞书应用](https://open.feishu.cn/app/)
+如果你使用的是打包好的 `main.exe`，请阅读 [使用指南](USER_GUIDE.md)。
 
-### 用户
+## 开发
 
-1. 将项目拉取到本地
+### 环境要求
 
-`git clone git@github.com:brealinxx/LarkTaskExport.git`
+- Python 3.8+
+- Git
 
-2. 建立环境、安装依赖
+### 安装
 
-```zsh
-cd LarkTaskExport
+```bash
+git clone git@github.com:lilx26/FeishuTaskExport.git
+cd FeishuTaskExport
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-可以直接复制上述几个命令，也可以将 `.venv` 更换为自定义的虚拟环境名称，也可更改为使用指定的 python 解释器路径
+### 配置
 
-3. 打包程序
+在项目根目录创建 `.env` 文件（参考 `.env.example`）：
 
-`pyinstaller main.spec`
+```
+APP_ID="你的App ID"
+APP_SECRET="你的App Secret"
+TASKLIST_GUID="（可选）默认任务清单GUID"
+```
 
-4. 根据 `.env.example` 创建 `.env` 文件
+飞书应用所需权限详见 [PERMISSIONS.md](PERMISSIONS.md)。
 
-在 dist 目录下创建 `.env` 文件，里面模仿 `.env.example` 所需然后填写 [APP_ID,APP_SECRET](https://open.feishu.cn/app/),TASKLIST_GUID
+如果导出时某些人员姓名显示为 ID（常见于外部联系人），创建 `external_users.json` 手动映射（参考已提供的示例文件）。
 
-> TASKLIST_GUID: 找到飞书项目中所需要读取的任务清单，然后右键点击分享，仅复制里面的 `guid=`后面的值
-> 例如：
-> URL: `https://applink.feishu.cn/client/todo/task_list?guid=97d28f-72ff5-4833-afa0-dfa123e418633`
-> 所需要的值: `97d28f-72ff5-4833-afa0-dfa123e418633`
+### 运行
 
-5. 启动程序
+```bash
+python main.py
+```
 
-在 dist 目录下找到名为 `main` 可执行文件，双击启动后会自动跳转到飞书登陆网址，完成登陆后，**复制登陆后的 URL 地址** 然后粘贴到程序中回车确认等待即可
+### 输出结构
 
-6. 完成
+```
+output/
+├── 任务清单_分组_时间戳.xlsx   ← Excel 导出
+├── 任务清单_分组_时间戳.txt    ← 操作日志
+└── .state/                      ← 内部状态（令牌、进度、SDK日志）
+```
 
-生成的 Excel 会在 dist 目录下出现
+### 打包
 
-### DEV
+```bash
+pyinstaller main.spec
+```
 
-上述步骤大致相同，只不过如果需要自己加功能测试则需要把 `.env` 文件放在 LarkTaskExport 目录下，然后正常 `python main.py` 启动程序即可，Excel 文件也会在当前文件夹下生成
+打包后 `dist/` 目录下的 `main.exe` 可直接分发。
+
+## 导出字段
+
+| 列名 | 说明 |
+|---|---|
+| 分组 | 任务所属自定义分组 |
+| 任务项 | 任务标题（子任务前有缩进） |
+| 任务描述 | 任务详细描述 |
+| 任务状态 | 当前状态 |
+| 创建人 | 任务创建者（优先显示姓名，无法获取时显示 ID） |
+| 任务创建时间 | 创建时间戳 |
+| 负责人 | 任务经办人（优先显示姓名，无法获取时显示 ID） |
+| 开始时间 | 计划开始时间 |
+| 截止时间 | 计划截止时间 |
+| 完成时间 | 实际完成时间 |
+| 是否为里程碑 | 是否为里程碑任务 |
+| 子任务数 | 子任务数量 |
+| 来源平台 | 任务来源 |
+| 任务链接 | 任务 URL |
+| 父任务GUID | 父任务标识 |
+| 评论 | 所有评论内容（含作者和时间） |
+| 附件 | 附件文件名及下载链接 |
+| 自定义字段: {name} | 每个自定义字段单独一列（动态生成） |
+
+## 已知限制
+
+- **图片和超链接**：飞书任务接口（Task v2）返回纯文本格式，任务描述和评论中的图片仅显示 `[Image]` 占位符，超链接仅保留标题文本不含 URL。附件中的文件不受此限制，可正常获取下载链接。
+- **外部联系人姓名**：不在公司通讯录中的人员，飞书 Contact API 无法查询姓名。可通过 `external_users.json` 手动映射，或由管理员将外部人员加入通讯录。
 
 ## TODO
 
-`1.auto useraccesstoken(complete) 2.multithreading 2.hidden subtask(optional)`
+- 增量导出支持检测"已变更"任务（目前仅检测新增）
+- 可配置的分组过滤规则
 
 ## 贡献
- 
-欢迎提交 PR 来贡献代码，或通过 Issues 提出新功能建议或报告错误
 
-## LICENSE
+欢迎提交 PR 或通过 Issues 提出建议和反馈。
+
+## License
 
 MIT
+
+## 致谢
+
+本项目基于 [LarkTaskExport](https://github.com/brealinxx/LarkTaskExport) 二次开发重构而来。
